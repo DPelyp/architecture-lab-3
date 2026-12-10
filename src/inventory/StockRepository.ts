@@ -5,8 +5,29 @@ export class StockRepository {
     return database.stock.get(productId);
   }
 
-  // This low-level write API lets any module bypass Inventory invariants.
-  updateAvailable(productId: string, available: number): void {
-    database.stock.set(productId, { productId, available });
+  reserveMany(quantities: Map<string, number>): void {
+    // Перевіряємо всі позиції до будь-яких змін
+    for (const [productId, quantity] of quantities) {
+      const row = this.find(productId);
+
+      if (
+        !Number.isInteger(quantity) ||
+        quantity <= 0 ||
+        !row ||
+        row.available < quantity
+      ) {
+        throw new Error(`Insufficient stock for ${productId}`);
+      }
+    }
+
+    // Списуємо після успішної перевірки
+    for (const [productId, quantity] of quantities) {
+      const row = this.find(productId)!;
+
+      database.stock.set(productId, {
+        productId,
+        available: row.available - quantity,
+      });
+    }
   }
 }
